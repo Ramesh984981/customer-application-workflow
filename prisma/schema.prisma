@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String        @id @default(cuid())
+  name                  String
+  email                 String        @unique
+  passwordHash          String
+  role                  String        // ADMIN, MANAGER, EXECUTIVE
+  teamId                String?
+  team                  Team?         @relation(fields: [teamId], references: [id])
+  assignedApplications  Application[] @relation("AssignedUser")
+  assignedWorkItems     WorkItem[]    @relation("AssignedWorkItems")
+  activities            Activity[]
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([role])
+  @@index([teamId])
+  @@index([email])
+}
+
+model Team {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  description  String?
+  members      User[]
+  applications Application[]
+  createdAt    DateTime      @default(now())
+}
+
+model Customer {
+  id           String        @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String        @unique
+  phone        String
+  address      String
+  company      String?
+  applications Application[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([email])
+  @@index([firstName, lastName])
+}
+
+model Application {
+  id             String       @id
+  customerId     String
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  title          String
+  type           String       // VISA_PROCESSING, LOAN_APPLICATION, ENTERPRISE_ONBOARDING, KYC_VERIFICATION
+  description    String
+  status         String       @default("NEW") // NEW, WAITING_FOR_INFORMATION, IN_PROGRESS, UNDER_REVIEW, COMPLETED
+  priority       String       @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  assignedUserId String?
+  assignedUser   User?        @relation("AssignedUser", fields: [assignedUserId], references: [id])
+  teamId         String?
+  team           Team?        @relation(fields: [teamId], references: [id])
+  version        Int          @default(1) // Optimistic locking
+  workItems      WorkItem[]
+  activities     Activity[]
+  syncRecords    SyncRecord[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  completedAt    DateTime?
+  metadata       String?
+
+  @@index([customerId])
+  @@index([status])
+  @@index([priority])
+  @@index([assignedUserId])
+  @@index([teamId])
+  @@index([createdAt])
+}
+
+model WorkItem {
+  id             String       @id @default(cuid())
+  applicationId  String
+  application    Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  assignedUserId String?
+  assignedUser   User?        @relation("AssignedWorkItems", fields: [assignedUserId], references: [id])
+  status         String       @default("TODO") // TODO, IN_PROGRESS, COMPLETED
+  priority       String       @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  dueDate        DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  completedAt    DateTime?
+
+  @@index([applicationId])
+  @@index([assignedUserId])
+  @@index([status])
+}
+
+model Activity {
+  id            String       @id @default(cuid())
+  applicationId String
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?        @relation(fields: [userId], references: [id])
+  action        String       // APPLICATION_CREATED, STATUS_CHANGED, ASSIGNED, REASSIGNED, WORK_ITEM_CREATED, WORK_ITEM_COMPLETED, NOTE_ADDED, EXTERNAL_SYNC_TRIGGERED
+  fieldChanged  String?
+  oldValue      String?
+  newValue      String?
+  notes         String?
+  createdAt     DateTime     @default(now())
+
+  @@index([applicationId])
+  @@index([createdAt])
+}
+
+model SyncRecord {
+  id                String       @id @default(cuid())
+  applicationId     String
+  application       Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  idempotencyKey    String       @unique
+  status            String       @default("PENDING") // PENDING, SYNCED, FAILED
+  attemptCount      Int          @default(0)
+  lastError         String?
+  lastAttemptedAt   DateTime?
+  externalReference String?
+  payload           String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([applicationId])
+  @@index([status])
+  @@index([idempotencyKey])
+}
