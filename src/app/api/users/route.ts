@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     if (teamId) {
       where.teamId = teamId;
     } else if (user.role === "MANAGER" && user.teamId) {
-      // Manager sees their own team members by default
+    
       where.teamId = user.teamId;
     }
 

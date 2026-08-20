@@ -12,7 +12,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const decoded = verifyToken(token);
   if (!decoded) return null;
 
-  // Verify user still exists in DB to be safe
+  
   const user = await prisma.user.findUnique({
     where: { id: decoded.id },
     include: { team: true },
